@@ -1,9 +1,10 @@
 let video = null;
 let capturedImage = null;
+let sliceOutput = null;
 let bandWidth = 80;
 let overlapPercent = 25;
+let startOffset = 0;
 const maxPreviewWidth = 900;
-const maxPreviewSlices = 60;
 let canvas;
 let renderToken = 0;
 
@@ -14,17 +15,43 @@ function setup() {
   noLoop();
   drawPlaceholder();
 
+  // theme toggle
+  const themeToggle = document.getElementById('theme-toggle');
+  function applyTheme(theme) {
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark-theme');
+      themeToggle.textContent = 'Light Theme';
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark-theme');
+      themeToggle.textContent = 'Dark Theme';
+      localStorage.setItem('theme', 'light');
+    }
+  }
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  applyTheme(savedTheme);
+  themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+
   const fileInput = document.getElementById('file-input');
   const startCameraButton = document.getElementById('start-camera');
   const captureButton = document.getElementById('capture-photo');
   const clearButton = document.getElementById('clear-photo');
   const widthInput = document.getElementById('band-width');
   const overlapInput = document.getElementById('overlap-percent');
+  const offsetInput = document.getElementById('start-offset');
+  const offsetMaxLabel = document.getElementById('start-offset-max');
   const widthValue = document.getElementById('band-width-value');
   const overlapValue = document.getElementById('overlap-value');
+  const offsetValue = document.getElementById('start-offset-value');
 
   widthValue.textContent = `${bandWidth} px`;
   overlapValue.textContent = `${overlapPercent}%`;
+  offsetValue.textContent = `${startOffset}px`;
+  offsetMaxLabel.textContent = `0 px`;
+  updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
 
   fileInput.addEventListener('change', handleFileUpload);
   startCameraButton.addEventListener('click', startCamera);
@@ -33,6 +60,7 @@ function setup() {
   widthInput.addEventListener('input', () => {
     bandWidth = Number(widthInput.value);
     widthValue.textContent = `${bandWidth} px`;
+    updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
     if (capturedImage) {
       renderSlices();
     }
@@ -40,6 +68,14 @@ function setup() {
   overlapInput.addEventListener('input', () => {
     overlapPercent = Number(overlapInput.value);
     overlapValue.textContent = `${overlapPercent}%`;
+    updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
+    if (capturedImage) {
+      renderSlices();
+    }
+  });
+  offsetInput.addEventListener('input', () => {
+    startOffset = Number(offsetInput.value);
+    offsetValue.textContent = `${startOffset}px`;
     if (capturedImage) {
       renderSlices();
     }
@@ -48,10 +84,8 @@ function setup() {
 
 function draw() {
   background(245);
-  if (capturedImage) {
-    image(capturedImage, 0, 0, width, height);
-  } else if (video) {
-    image(video, 0, 0, width, height);
+  if (sliceOutput) {
+    image(sliceOutput, 0, 0, width, height);
   } else {
     drawPlaceholder();
   }
@@ -77,7 +111,6 @@ function startCamera() {
   video.size(640, 480);
   video.hide();
   resizeCanvas(800, 500);
-  loop();
 }
 
 function capturePhoto() {
@@ -85,9 +118,8 @@ function capturePhoto() {
     return;
   }
 
-  capturedImage = video.get();
-  updatePreviewSize(capturedImage);
-  renderSlices();
+  const fullImage = video.get();
+  preparePreviewImage(fullImage);
 }
 
 function handleFileUpload(event) {
@@ -96,26 +128,13 @@ function handleFileUpload(event) {
     return;
   }
 
-  const container = document.getElementById('slices-container');
-  container.innerHTML = '';
-
-  const loadingMessage = document.createElement('div');
-  loadingMessage.className = 'text-muted';
-  loadingMessage.textContent = 'Loading image...';
-  container.appendChild(loadingMessage);
-
   const objectUrl = URL.createObjectURL(file);
   loadImage(objectUrl, (img) => {
     URL.revokeObjectURL(objectUrl);
-    capturedImage = img;
-    updatePreviewSize(img);
-    renderSlices();
-    loop();
+    preparePreviewImage(img);
   }, () => {
     URL.revokeObjectURL(objectUrl);
-    container.innerHTML = '';
-    loadingMessage.textContent = 'Could not load the selected image.';
-    container.appendChild(loadingMessage);
+    console.error('Could not load the selected image.');
   });
 }
 
@@ -124,6 +143,7 @@ function resetApp() {
   const captureButton = document.getElementById('capture-photo');
   fileInput.value = '';
   capturedImage = null;
+  sliceOutput = null;
   renderToken += 1;
   if (video) {
     video.remove();
@@ -131,104 +151,111 @@ function resetApp() {
   }
   captureButton.disabled = true;
   resizeCanvas(800, 500);
-  clearSlices();
   drawPlaceholder();
 }
 
-function updatePreviewSize(img) {
+function preparePreviewImage(img) {
   const scale = min(1, maxPreviewWidth / img.width);
   const widthPx = floor(img.width * scale);
   const heightPx = floor(img.height * scale);
-  resizeCanvas(widthPx, heightPx);
-  loop();
+
+  const preview = createGraphics(widthPx, heightPx);
+  preview.clear();
+  preview.image(img, 0, 0, widthPx, heightPx);
+
+  capturedImage = preview;
+  sliceOutput = null;
+  updatePreviewSize(preview);
+
+  const offsetInput = document.getElementById('start-offset');
+  const offsetValue = document.getElementById('start-offset-value');
+  const offsetMaxLabel = document.getElementById('start-offset-max');
+  updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
+
+  renderSlices();
+}
+
+function updatePreviewSize(img) {
+  resizeCanvas(img.width, img.height);
+  redraw();
 }
 
 function renderSlices() {
-  const container = document.getElementById('slices-container');
   const token = ++renderToken;
-  container.innerHTML = '';
   if (!capturedImage) {
+    sliceOutput = null;
+    redraw();
     return;
   }
 
   const actualBandWidth = min(bandWidth, capturedImage.width);
   const overlapPixels = floor((actualBandWidth * overlapPercent) / 100);
   const step = max(1, actualBandWidth - overlapPixels);
-  let positions = [];
-  let x = 0;
+  const maxOffset = max(0, capturedImage.width - 1);
+  const start = constrain(startOffset, 0, maxOffset);
 
-  while (x < capturedImage.width) {
-    positions.push(x);
-    x += step;
-  }
+  // compute number of slices required to cover the image once
+  const imageWidth = capturedImage.width;
+  const nSlices = max(1, ceil(imageWidth / step));
+  let positions = new Array(nSlices).fill(0).map((_, i) => (start + i * step) % imageWidth);
+  console.debug('renderSlices:', { startOffset, actualBandWidth, overlapPixels, step, nSlices, positions });
 
-  const lastStart = positions[positions.length - 1];
-  if (lastStart + actualBandWidth < capturedImage.width) {
-    positions.push(max(0, capturedImage.width - actualBandWidth));
-  }
+  // Crop the sliced output to the original image width
+  const outputWidth = capturedImage.width;
+  const combined = createGraphics(outputWidth, capturedImage.height);
+  combined.clear();
 
-  positions = [...new Set(positions)];
-  const previewPositions = positions.slice(0, maxPreviewSlices);
-
-  const loadingMessage = document.createElement('div');
-  loadingMessage.className = 'text-muted';
-  loadingMessage.id = 'slice-loading';
-  loadingMessage.textContent = previewPositions.length < positions.length
-    ? `Generating ${previewPositions.length} of ${positions.length} previews...`
-    : `Generating ${previewPositions.length} previews...`;
-  container.appendChild(loadingMessage);
-
-  let index = 0;
-
-  const processNextBatch = () => {
+  positions.forEach((srcStart, index) => {
     if (token !== renderToken) {
       return;
     }
-
-    const batchSize = 4;
-    for (let batch = 0; batch < batchSize && index < previewPositions.length; batch += 1) {
-      const start = previewPositions[index];
-      const sliceCanvas = createGraphics(actualBandWidth, capturedImage.height);
-      sliceCanvas.clear();
-      sliceCanvas.image(capturedImage, -start, 0);
-      const imgData = sliceCanvas.canvas.toDataURL('image/png');
-
-      const sliceCard = document.createElement('div');
-      sliceCard.className = 'slice-card';
-
-      const label = document.createElement('div');
-      label.className = 'slice-label';
-      label.textContent = `Band ${index + 1} @ ${start}px`;
-
-      const imageEl = document.createElement('img');
-      imageEl.className = 'slice-preview';
-      imageEl.src = imgData;
-      imageEl.alt = `Band ${index + 1}`;
-
-      sliceCard.appendChild(label);
-      sliceCard.appendChild(imageEl);
-      container.appendChild(sliceCard);
-      index += 1;
+    const targetX = index * actualBandWidth;
+    const remaining = min(actualBandWidth, outputWidth - targetX);
+    if (remaining <= 0) {
+      return;
     }
 
-    const loading = document.getElementById('slice-loading');
-    if (loading) {
-      if (index >= previewPositions.length) {
-        loading.remove();
-      } else {
-        loading.textContent = `Generating ${previewPositions.length - index} more previews...`;
-      }
+    // copy `remaining` pixels from srcStart (wrapping around the source if needed)
+    let toCopy = remaining;
+    let srcX = srcStart;
+    let dstX = targetX;
+    while (toCopy > 0) {
+      const avail = min(toCopy, capturedImage.width - srcX);
+      combined.copy(
+        capturedImage,
+        srcX,
+        0,
+        avail,
+        capturedImage.height,
+        dstX,
+        0,
+        avail,
+        capturedImage.height
+      );
+      toCopy -= avail;
+      dstX += avail;
+      srcX = (srcX + avail) % capturedImage.width;
     }
+  });
 
-    if (index < previewPositions.length) {
-      setTimeout(processNextBatch, 0);
-    }
-  };
+  sliceOutput = combined;
+  resizeCanvas(outputWidth, capturedImage.height);
+  redraw();
+}
 
-  setTimeout(processNextBatch, 0);
+function updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel) {
+  const imageWidth = capturedImage ? capturedImage.width : 0;
+  const maxOffset = max(0, imageWidth - 1);
+
+  offsetInput.max = maxOffset;
+  offsetMaxLabel.textContent = `${maxOffset}px`;
+  if (startOffset > maxOffset) {
+    startOffset = maxOffset;
+    offsetInput.value = startOffset;
+    offsetValue.textContent = `${startOffset}px`;
+  }
 }
 
 function clearSlices() {
-  const container = document.getElementById('slices-container');
-  container.innerHTML = '';
+  sliceOutput = null;
 }

@@ -16,9 +16,94 @@ body {
   box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.05);
 }
 
+.dark-theme {
+  color-scheme: dark;
+}
+
+.dark-theme body {
+  background: #0f1720;
+  color: #e6eef8;
+}
+
+.dark-theme .preview-card {
+  background: #0b1220;
+  border-color: #1f2937;
+  box-shadow: none;
+}
+
+/* Apply dark styling broadly to UI elements */
+.dark-theme .card,
+.dark-theme .card-body {
+  background: transparent;
+  color: #e6eef8;
+}
+
+.dark-theme .card {
+  background: #071018;
+  border-color: #1f2937;
+}
+
+.dark-theme .btn {
+  background-color: #1f2937;
+  color: #e6eef8;
+  border-color: #334155;
+}
+
+.dark-theme .btn.btn-primary {
+  background-color: #0ea5a1;
+  color: #061018;
+  border-color: #0aa39b;
+}
+
+.dark-theme .btn.btn-success {
+  background-color: #10b981;
+  color: #061018;
+  border-color: #0da46f;
+}
+
+.dark-theme .btn-outline-secondary {
+  color: #e6eef8;
+  border-color: #374151;
+}
+
+.dark-theme .form-control,
+.dark-theme .form-range,
+.dark-theme input,
+.dark-theme select,
+.dark-theme textarea {
+  background-color: #0b1220;
+  color: #e6eef8;
+  border-color: #374151;
+}
+
+.dark-theme .form-range::-webkit-slider-runnable-track {
+  background: #374151;
+}
+.dark-theme .form-range::-webkit-slider-thumb {
+  background: #e6eef8;
+}
+
+.dark-theme small,
+.dark-theme .form-text,
+.dark-theme .slice-label,
+.dark-theme label {
+  color: #cfe6ff;
+}
+
+.dark-theme .slice-card {
+  background: #071018;
+  border-color: #1f2937;
+  box-shadow: none;
+}
+
+#canvas-container {
+  overflow-x: auto;
+}
+
 #canvas-container canvas {
-  width: 100% !important;
-  height: auto !important;
+  width: auto;
+  max-width: none;
+  height: auto;
   display: block;
 }
 

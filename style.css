@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f8f9fa;
+  color: #212529;
+  min-height: 100vh;
+}
+
+.preview-card {
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  background: white;
+  padding: 1rem;
+  box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.05);
+}
+
+#canvas-container canvas {
+  width: 100% !important;
+  height: auto !important;
+  display: block;
+}
+
+#slices-container {
+  gap: 1rem;
+}
+
+.slice-card {
+  min-width: 220px;
+  border: 1px solid #e9ecef;
+  border-radius: 0.75rem;
+  background: white;
+  box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  padding: 0.75rem;
+}
+
+.slice-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #495057;
+}
+
+.slice-preview {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 0.5rem;
+}
+
+@media (max-width: 768px) {
+  .slice-card {
+    min-width: 100%;
+  }
+}

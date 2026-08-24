@@ -17,6 +17,7 @@ const effectCanvas = document.getElementById('effect-canvas');
 const effectContext = effectCanvas.getContext('2d');
 const controls = {
   startCamera: document.getElementById('start-camera'),
+  cameraFacing: document.getElementById('camera-facing'),
   recordVideo: document.getElementById('record-video'),
   stopRecording: document.getElementById('stop-recording'),
   randomize: document.getElementById('randomize-settings'),
@@ -153,12 +154,14 @@ function renderLoop() {
 }
 
 async function startCamera() {
-  if (cameraStream) {
-    return;
-  }
-
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((track) => track.stop());
+    }
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: controls.cameraFacing.value } },
+      audio: true
+    });
     sourceVideo.srcObject = cameraStream;
     await sourceVideo.play();
     controls.startCamera.disabled = true;
@@ -255,6 +258,11 @@ function setupTheme() {
 }
 
 controls.startCamera.addEventListener('click', startCamera);
+controls.cameraFacing.addEventListener('change', () => {
+  if (cameraStream && !recording) {
+    startCamera();
+  }
+});
 controls.recordVideo.addEventListener('click', startRecording);
 controls.stopRecording.addEventListener('click', stopRecording);
 controls.randomize.addEventListener('click', randomizeSettings);

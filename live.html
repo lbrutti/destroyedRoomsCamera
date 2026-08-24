@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Destroyed Rooms Live Camera</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container py-4">
+    <header class="mb-4 text-center">
+      <h1 class="mb-2">Destroyed Rooms Live Camera</h1>
+      <p class="lead mb-2">Preview the effect live, then record the processed video.</p>
+      <a class="btn btn-outline-secondary" href="index.html">Static image mode</a>
+    </header>
+
+    <section class="card mb-4" aria-label="Live camera controls">
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" id="start-camera" class="btn btn-primary">Start Camera</button>
+          <button type="button" id="record-video" class="btn btn-danger" disabled>Record</button>
+          <button type="button" id="stop-recording" class="btn btn-outline-danger" disabled>Stop Recording</button>
+          <button type="button" id="randomize-settings" class="btn btn-outline-secondary">Randomize</button>
+          <button type="button" id="theme-toggle" class="btn btn-outline-secondary ms-auto">Toggle Theme</button>
+        </div>
+        <p id="status" class="small text-secondary mb-0" role="status">Camera is off.</p>
+
+        <hr />
+
+        <div class="row gy-3">
+          <div class="col-md-6">
+            <label class="form-label" for="band-width">Band width / row height (pixels)</label>
+            <input type="range" class="form-range" min="20" max="400" step="1" id="band-width" value="80" />
+            <div class="d-flex justify-content-between"><small>20 px</small><small id="band-width-value">80 px</small><small>400 px</small></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="overlap-percent">Column and row overlap amount</label>
+            <input type="range" class="form-range" min="0" max="80" step="1" id="overlap-percent" value="25" />
+            <div class="d-flex justify-content-between"><small>0%</small><small id="overlap-value">25%</small><small>80%</small></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="column-offset">Column starting offset (px)</label>
+            <input type="range" class="form-range" min="0" max="0" step="1" id="column-offset" value="0" />
+            <div class="d-flex justify-content-between"><small>0 px</small><small id="column-offset-value">0 px</small><small id="column-offset-max">0 px</small></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="row-offset">Row starting offset (px)</label>
+            <input type="range" class="form-range" min="0" max="0" step="1" id="row-offset" value="0" />
+            <div class="d-flex justify-content-between"><small>0 px</small><small id="row-offset-value">0 px</small><small id="row-offset-max">0 px</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="row g-4">
+      <div class="col-lg-7">
+        <div class="preview-card h-100">
+          <h2 class="h5">Live effect</h2>
+          <canvas id="effect-canvas" aria-label="Live processed video preview"></canvas>
+          <video id="source-video" autoplay muted playsinline hidden></video>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="preview-card h-100">
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Recorded preview</h2>
+            <a id="download-video" class="btn btn-sm btn-outline-primary disabled" aria-disabled="true">Download</a>
+          </div>
+          <video id="recorded-video" class="w-100 mt-3" controls playsinline></video>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="live.js?v=1"></script>
+</body>
+</html>

@@ -196,56 +196,76 @@ function renderSlices() {
 
   // compute number of slices required to cover the image once
   const imageWidth = capturedImage.width;
+  const imageHeight = capturedImage.height;
   const nSlices = max(1, ceil(imageWidth / step));
-  let positions = new Array(nSlices).fill(0).map((_, i) => (start + i * step) % imageWidth);
-  console.debug('renderSlices:', { startOffset, actualBandWidth, overlapPixels, step, nSlices, positions });
+  const nRows = max(1, ceil(imageHeight / step));
+  const columnPositions = new Array(nSlices).fill(0).map((_, i) => (start + i * step) % imageWidth);
+  const rowPositions = new Array(nRows).fill(0).map((_, i) => (start + i * step) % imageHeight);
+  console.debug('renderSlices:', { startOffset, actualBandWidth, overlapPixels, step, nSlices, nRows });
 
   // Crop the sliced output to the original image width
   const outputWidth = capturedImage.width;
-  const combined = createGraphics(outputWidth, capturedImage.height);
+  const outputHeight = capturedImage.height;
+  const combined = createGraphics(outputWidth, outputHeight);
   combined.clear();
 
-  positions.forEach((srcStart, index) => {
-    if (token !== renderToken) {
-      return;
-    }
-    const targetX = index * actualBandWidth;
-    const remaining = min(actualBandWidth, outputWidth - targetX);
-    if (remaining <= 0) {
+  rowPositions.forEach((srcStartY, rowIndex) => {
+    const targetY = rowIndex * actualBandWidth;
+    const rowHeight = min(actualBandWidth, outputHeight - targetY);
+    if (rowHeight <= 0) {
       return;
     }
 
-    // copy `remaining` pixels from srcStart (wrapping around the source if needed)
-    let toCopy = remaining;
-    let srcX = srcStart;
-    let dstX = targetX;
-    while (toCopy > 0) {
-      const avail = min(toCopy, capturedImage.width - srcX);
-      combined.copy(
-        capturedImage,
-        srcX,
-        0,
-        avail,
-        capturedImage.height,
-        dstX,
-        0,
-        avail,
-        capturedImage.height
-      );
-      toCopy -= avail;
-      dstX += avail;
-      srcX = (srcX + avail) % capturedImage.width;
-    }
+    columnPositions.forEach((srcStartX, columnIndex) => {
+      if (token !== renderToken) {
+        return;
+      }
+      const targetX = columnIndex * actualBandWidth;
+      const columnWidth = min(actualBandWidth, outputWidth - targetX);
+      if (columnWidth <= 0) {
+        return;
+      }
+
+      let remainingHeight = rowHeight;
+      let srcY = srcStartY;
+      let dstY = targetY;
+      while (remainingHeight > 0) {
+        const sourceHeight = min(remainingHeight, imageHeight - srcY);
+        let remainingWidth = columnWidth;
+        let srcX = srcStartX;
+        let dstX = targetX;
+        while (remainingWidth > 0) {
+          const sourceWidth = min(remainingWidth, imageWidth - srcX);
+          combined.copy(
+            capturedImage,
+            srcX,
+            srcY,
+            sourceWidth,
+            sourceHeight,
+            dstX,
+            dstY,
+            sourceWidth,
+            sourceHeight
+          );
+          remainingWidth -= sourceWidth;
+          dstX += sourceWidth;
+          srcX = (srcX + sourceWidth) % imageWidth;
+        }
+        remainingHeight -= sourceHeight;
+        dstY += sourceHeight;
+        srcY = (srcY + sourceHeight) % imageHeight;
+      }
+    });
   });
 
   sliceOutput = combined;
-  resizeCanvas(outputWidth, capturedImage.height);
+  resizeCanvas(outputWidth, outputHeight);
   redraw();
 }
 
 function updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel) {
-  const imageWidth = capturedImage ? capturedImage.width : 0;
-  const maxOffset = max(0, imageWidth - 1);
+  const imageSize = capturedImage ? max(capturedImage.width, capturedImage.height) : 0;
+  const maxOffset = max(0, imageSize - 1);
 
   offsetInput.max = maxOffset;
   offsetMaxLabel.textContent = `${maxOffset}px`;

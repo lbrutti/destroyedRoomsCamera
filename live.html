@@ -18,6 +18,17 @@
     <section class="card mb-4" aria-label="Live camera controls">
       <div class="card-body">
         <div class="d-flex flex-wrap gap-2 mb-3">
+          <fieldset class="capture-mode d-flex align-items-center gap-2 border-0 p-0 m-0" aria-label="Capture mode">
+            <legend class="visually-hidden">Capture mode</legend>
+            <label class="btn btn-outline-secondary">
+              <input class="visually-hidden" type="radio" name="capture-mode" value="video" checked />
+              Use video feed
+            </label>
+            <label class="btn btn-outline-secondary">
+              <input class="visually-hidden" type="radio" name="capture-mode" value="photo" />
+              Take a picture
+            </label>
+          </fieldset>
           <button type="button" id="start-camera" class="btn btn-primary">Start Camera</button>
           <label class="d-flex align-items-center gap-2" for="camera-facing">
             <span class="visually-hidden">Camera</span>
@@ -26,10 +37,16 @@
               <option value="user">Front camera</option>
             </select>
           </label>
+          <button type="button" id="capture-photo" class="btn btn-success" disabled>Capture Photo</button>
+          <label class="btn btn-outline-primary mb-0" for="file-input">Upload Image</label>
+          <input class="visually-hidden" type="file" id="file-input" accept="image/*" />
+          <button type="button" id="clear-photo" class="btn btn-outline-secondary">Reset</button>
           <button type="button" id="record-video" class="btn btn-danger" disabled>Record</button>
           <button type="button" id="stop-recording" class="btn btn-outline-danger" disabled>Stop Recording</button>
           <button type="button" id="randomize-settings" class="btn btn-outline-secondary">Randomize</button>
           <button type="button" id="theme-toggle" class="btn btn-outline-secondary ms-auto">Toggle Theme</button>
+          <button type="button" id="download-image" class="btn btn-outline-primary" disabled>Download Image</button>
+          <button type="button" id="share-image" class="btn btn-outline-primary" disabled>Share Image</button>
         </div>
         <p id="status" class="small text-secondary mb-0" role="status">Camera is off.</p>
 
@@ -83,6 +100,6 @@
     </section>
   </main>
 
-  <script src="live.js?v=1"></script>
+  <script src="live.js?v=2"></script>
 </body>
 </html>

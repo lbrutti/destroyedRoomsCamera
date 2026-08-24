@@ -12,12 +12,20 @@ let recordedUrl = null;
 let animationFrame = null;
 let canvasStream = null;
 let recordedBlob = null;
+let capturedPhoto = null;
+let captureMode = 'video';
+const maxPreviewWidth = 900;
 
 const sourceVideo = document.getElementById('source-video');
 const effectCanvas = document.getElementById('effect-canvas');
 const effectContext = effectCanvas.getContext('2d');
 const controls = {
   startCamera: document.getElementById('start-camera'),
+  capturePhoto: document.getElementById('capture-photo'),
+  fileInput: document.getElementById('file-input'),
+  clearPhoto: document.getElementById('clear-photo'),
+  downloadImage: document.getElementById('download-image'),
+  shareImage: document.getElementById('share-image'),
   cameraFacing: document.getElementById('camera-facing'),
   recordVideo: document.getElementById('record-video'),
   stopRecording: document.getElementById('stop-recording'),
@@ -39,6 +47,7 @@ const controls = {
 };
 
 controls.shareVideo.hidden = !navigator.share;
+controls.shareImage.hidden = !navigator.share;
 
 function setStatus(message) {
   controls.status.textContent = message;
@@ -70,13 +79,16 @@ function updateOffsetLimits() {
 }
 
 function renderEffect() {
-  if (!sourceVideo.videoWidth || !sourceVideo.videoHeight) {
+  const source = capturedPhoto || sourceVideo;
+  const sourceWidth = capturedPhoto ? capturedPhoto.width : sourceVideo.videoWidth;
+  const sourceHeight = capturedPhoto ? capturedPhoto.height : sourceVideo.videoHeight;
+  if (!sourceWidth || !sourceHeight) {
     return;
   }
 
-  if (effectCanvas.width !== sourceVideo.videoWidth || effectCanvas.height !== sourceVideo.videoHeight) {
-    effectCanvas.width = sourceVideo.videoWidth;
-    effectCanvas.height = sourceVideo.videoHeight;
+  if (effectCanvas.width !== sourceWidth || effectCanvas.height !== sourceHeight) {
+    effectCanvas.width = sourceWidth;
+    effectCanvas.height = sourceHeight;
     updateOffsetLimits();
   }
 
@@ -110,14 +122,30 @@ function renderEffect() {
         continue;
       }
 
-      drawWrappedTile(sourceX, sourceY, tileWidth, tileHeight, targetX, targetY, imageWidth, imageHeight);
+      drawWrappedTile(source, sourceX, sourceY, tileWidth, tileHeight, targetX, targetY, imageWidth, imageHeight);
     }
   }
 
   effectContext.restore();
 }
 
-function drawWrappedTile(sourceX, sourceY, tileWidth, tileHeight, targetX, targetY, imageWidth, imageHeight) {
+function setCapturedPhoto(source, width, height) {
+  const scale = Math.min(1, maxPreviewWidth / width);
+  capturedPhoto = document.createElement('canvas');
+  capturedPhoto.width = Math.floor(width * scale);
+  capturedPhoto.height = Math.floor(height * scale);
+  capturedPhoto.getContext('2d').drawImage(source, 0, 0, capturedPhoto.width, capturedPhoto.height);
+  stopCamera();
+  controls.startCamera.disabled = false;
+  controls.capturePhoto.disabled = true;
+  controls.recordVideo.disabled = true;
+  renderEffect();
+  requestAnimationFrame(renderEffect);
+  controls.downloadImage.disabled = false;
+  controls.shareImage.disabled = false;
+}
+
+function drawWrappedTile(source, sourceX, sourceY, tileWidth, tileHeight, targetX, targetY, imageWidth, imageHeight) {
   let remainingHeight = tileHeight;
   let currentSourceY = sourceY;
   let currentTargetY = targetY;
@@ -131,7 +159,7 @@ function drawWrappedTile(sourceX, sourceY, tileWidth, tileHeight, targetX, targe
     while (remainingWidth > 0) {
       const sourceWidth = Math.min(remainingWidth, imageWidth - currentSourceX);
       effectContext.drawImage(
-        sourceVideo,
+        source,
         currentSourceX,
         currentSourceY,
         sourceWidth,
@@ -177,8 +205,19 @@ function stopCamera() {
   sourceVideo.srcObject = null;
 }
 
+function setCaptureMode(mode) {
+  captureMode = mode;
+  capturedPhoto = null;
+  stopCamera();
+  controls.startCamera.disabled = false;
+  controls.capturePhoto.disabled = true;
+  controls.recordVideo.disabled = true;
+  setStatus(mode === 'photo' ? 'Photo mode selected.' : 'Video mode selected.');
+}
+
 async function startCamera() {
   try {
+    capturedPhoto = null;
     if (cameraStream) {
       cameraStream.getTracks().forEach((track) => track.stop());
       cameraStream = null;
@@ -190,7 +229,8 @@ async function startCamera() {
     sourceVideo.srcObject = cameraStream;
     await sourceVideo.play();
     controls.startCamera.disabled = true;
-    controls.recordVideo.disabled = false;
+    controls.capturePhoto.disabled = captureMode !== 'photo';
+    controls.recordVideo.disabled = captureMode !== 'video';
     setStatus('Live preview is ready.');
     renderLoop();
   } catch (error) {
@@ -200,6 +240,93 @@ async function startCamera() {
     setStatus('Camera access was not available. Check browser permissions.');
     console.error('Could not start the camera.', error);
   }
+}
+
+function capturePhoto() {
+  if (!cameraStream || !sourceVideo.videoWidth || captureMode !== 'photo') {
+    return;
+  }
+
+  setCapturedPhoto(sourceVideo, sourceVideo.videoWidth, sourceVideo.videoHeight);
+  setStatus('Photo captured. Adjust the effect or take another picture.');
+}
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file || recording) {
+    return;
+  }
+
+  captureMode = 'photo';
+  document.querySelector('input[name="capture-mode"][value="photo"]').checked = true;
+  const image = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  image.addEventListener('load', () => {
+    setCapturedPhoto(image, image.naturalWidth, image.naturalHeight);
+    URL.revokeObjectURL(objectUrl);
+    setStatus('Image loaded. Adjust the effect or choose another image.');
+  }, { once: true });
+  image.addEventListener('error', () => {
+    URL.revokeObjectURL(objectUrl);
+    setStatus('Could not load the selected image.');
+  }, { once: true });
+  image.src = objectUrl;
+}
+
+function resetPhoto() {
+  if (recording) {
+    return;
+  }
+
+  capturedPhoto = null;
+  controls.fileInput.value = '';
+  controls.downloadImage.disabled = true;
+  controls.shareImage.disabled = true;
+  effectContext.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+  effectCanvas.width = 0;
+  effectCanvas.height = 0;
+  updateOffsetLimits();
+  setStatus('Camera is off.');
+}
+
+function downloadImage() {
+  if (!capturedPhoto || !effectCanvas.width) {
+    return;
+  }
+
+  effectCanvas.toBlob((blob) => {
+    if (!blob) {
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'destroyed-rooms-result.png';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }, 'image/png');
+}
+
+async function shareImage() {
+  if (!capturedPhoto || !navigator.share) {
+    return;
+  }
+
+  effectCanvas.toBlob(async (blob) => {
+    if (!blob) {
+      return;
+    }
+    const file = new File([blob], 'destroyed-rooms-result.png', { type: 'image/png' });
+    if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+      return;
+    }
+    try {
+      await navigator.share({ files: [file], title: 'Destroyed Rooms result' });
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Could not share the image.', error);
+      }
+    }
+  }, 'image/png');
 }
 
 function startRecording() {
@@ -309,6 +436,14 @@ function setupTheme() {
 }
 
 controls.startCamera.addEventListener('click', startCamera);
+controls.capturePhoto.addEventListener('click', capturePhoto);
+controls.fileInput.addEventListener('change', handleFileUpload);
+controls.clearPhoto.addEventListener('click', resetPhoto);
+controls.downloadImage.addEventListener('click', downloadImage);
+controls.shareImage.addEventListener('click', shareImage);
+document.querySelectorAll('input[name="capture-mode"]').forEach((input) => {
+  input.addEventListener('change', () => setCaptureMode(input.value));
+});
 controls.cameraFacing.addEventListener('change', () => {
   if (cameraStream && !recording) {
     startCamera();
@@ -321,18 +456,22 @@ controls.randomize.addEventListener('click', randomizeSettings);
 controls.width.addEventListener('input', () => {
   settings.bandWidth = Number(controls.width.value);
   setSettingLabels();
+  if (capturedPhoto) renderEffect();
 });
 controls.overlap.addEventListener('input', () => {
   settings.overlapPercent = Number(controls.overlap.value);
   setSettingLabels();
+  if (capturedPhoto) renderEffect();
 });
 controls.columnOffset.addEventListener('input', () => {
   settings.columnOffset = Number(controls.columnOffset.value);
   setSettingLabels();
+  if (capturedPhoto) renderEffect();
 });
 controls.rowOffset.addEventListener('input', () => {
   settings.rowOffset = Number(controls.rowOffset.value);
   setSettingLabels();
+  if (capturedPhoto) renderEffect();
 });
 
 window.addEventListener('pagehide', stopCamera);

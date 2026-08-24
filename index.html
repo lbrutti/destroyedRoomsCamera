@@ -27,6 +27,13 @@
           </div>
           <div class="col-md-4">
             <button type="button" id="start-camera" class="btn btn-primary me-2">Start Camera</button>
+            <label class="d-inline-flex align-items-center gap-2" for="camera-facing">
+              <span class="visually-hidden">Camera</span>
+              <select id="camera-facing" class="form-select" aria-label="Camera">
+                <option value="environment" selected>Rear camera</option>
+                <option value="user">Front camera</option>
+              </select>
+            </label>
             <button type="button" id="capture-photo" class="btn btn-success" disabled>Capture Photo</button>
           </div>
           <div class="col-md-4 text-md-end">

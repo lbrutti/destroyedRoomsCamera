@@ -157,9 +157,10 @@ async function startCamera() {
   try {
     if (cameraStream) {
       cameraStream.getTracks().forEach((track) => track.stop());
+      cameraStream = null;
     }
     cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: controls.cameraFacing.value } },
+      video: { facingMode: controls.cameraFacing.value },
       audio: true
     });
     sourceVideo.srcObject = cameraStream;
@@ -169,6 +170,9 @@ async function startCamera() {
     setStatus('Live preview is ready.');
     renderLoop();
   } catch (error) {
+    cameraStream = null;
+    controls.startCamera.disabled = false;
+    controls.recordVideo.disabled = true;
     setStatus('Camera access was not available. Check browser permissions.');
     console.error('Could not start the camera.', error);
   }
@@ -194,6 +198,7 @@ function startRecording() {
   });
   recording.addEventListener('stop', finishRecording, { once: true });
   recording.start();
+  controls.cameraFacing.disabled = true;
   controls.recordVideo.disabled = true;
   controls.stopRecording.disabled = false;
   setStatus('Recording processed video...');
@@ -219,6 +224,7 @@ function finishRecording() {
   controls.downloadVideo.classList.remove('disabled');
   controls.downloadVideo.removeAttribute('aria-disabled');
   recording = null;
+  controls.cameraFacing.disabled = false;
   setStatus('Recording ready to preview or download.');
 }
 

@@ -38,6 +38,7 @@ function setup() {
 
   const fileInput = document.getElementById('file-input');
   const startCameraButton = document.getElementById('start-camera');
+  const cameraFacingSelect = document.getElementById('camera-facing');
   const captureButton = document.getElementById('capture-photo');
   const clearButton = document.getElementById('clear-photo');
   const downloadButton = document.getElementById('download-image');
@@ -60,6 +61,14 @@ function setup() {
 
   fileInput.addEventListener('change', handleFileUpload);
   startCameraButton.addEventListener('click', startCamera);
+  cameraFacingSelect.addEventListener('change', () => {
+    if (video) {
+      video.remove();
+      video = null;
+      captureButton.disabled = true;
+      startCamera();
+    }
+  });
   captureButton.addEventListener('click', capturePhoto);
   clearButton.addEventListener('click', resetApp);
   downloadButton.addEventListener('click', downloadImage);
@@ -117,7 +126,8 @@ function startCamera() {
     return;
   }
 
-  video = createCapture(VIDEO, () => {
+  const cameraFacing = document.getElementById('camera-facing').value;
+  video = createCapture({ video: { facingMode: cameraFacing }, audio: false }, () => {
     document.getElementById('capture-photo').disabled = false;
   });
   video.size(640, 480);

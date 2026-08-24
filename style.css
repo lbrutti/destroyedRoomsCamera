@@ -97,12 +97,14 @@ body {
 }
 
 #canvas-container {
-  overflow-x: auto;
+  width: 100%;
+  overflow-x: hidden;
 }
 
-#canvas-container canvas {
+#canvas-container canvas,
+#effect-canvas {
   width: auto;
-  max-width: none;
+  max-width: 100%;
   height: auto;
   display: block;
 }

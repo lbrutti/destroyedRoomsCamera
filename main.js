@@ -3,7 +3,8 @@ let capturedImage = null;
 let sliceOutput = null;
 let bandWidth = 80;
 let overlapPercent = 25;
-let startOffset = 0;
+let columnOffset = 0;
+let rowOffset = 0;
 const maxPreviewWidth = 900;
 let canvas;
 let renderToken = 0;
@@ -39,28 +40,33 @@ function setup() {
   const startCameraButton = document.getElementById('start-camera');
   const captureButton = document.getElementById('capture-photo');
   const clearButton = document.getElementById('clear-photo');
+  const downloadButton = document.getElementById('download-image');
+  const randomizeButton = document.getElementById('randomize-settings');
   const widthInput = document.getElementById('band-width');
   const overlapInput = document.getElementById('overlap-percent');
-  const offsetInput = document.getElementById('start-offset');
-  const offsetMaxLabel = document.getElementById('start-offset-max');
+  const columnOffsetInput = document.getElementById('column-offset');
+  const rowOffsetInput = document.getElementById('row-offset');
   const widthValue = document.getElementById('band-width-value');
   const overlapValue = document.getElementById('overlap-value');
-  const offsetValue = document.getElementById('start-offset-value');
+  const columnOffsetValue = document.getElementById('column-offset-value');
+  const rowOffsetValue = document.getElementById('row-offset-value');
 
   widthValue.textContent = `${bandWidth} px`;
   overlapValue.textContent = `${overlapPercent}%`;
-  offsetValue.textContent = `${startOffset}px`;
-  offsetMaxLabel.textContent = `0 px`;
-  updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
+  columnOffsetValue.textContent = `${columnOffset} px`;
+  rowOffsetValue.textContent = `${rowOffset} px`;
+  updateOffsetMax(columnOffsetInput, columnOffsetValue, document.getElementById('column-offset-max'), 'width');
+  updateOffsetMax(rowOffsetInput, rowOffsetValue, document.getElementById('row-offset-max'), 'height');
 
   fileInput.addEventListener('change', handleFileUpload);
   startCameraButton.addEventListener('click', startCamera);
   captureButton.addEventListener('click', capturePhoto);
   clearButton.addEventListener('click', resetApp);
+  downloadButton.addEventListener('click', downloadImage);
+  randomizeButton.addEventListener('click', randomizeSettings);
   widthInput.addEventListener('input', () => {
     bandWidth = Number(widthInput.value);
     widthValue.textContent = `${bandWidth} px`;
-    updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
     if (capturedImage) {
       renderSlices();
     }
@@ -68,14 +74,20 @@ function setup() {
   overlapInput.addEventListener('input', () => {
     overlapPercent = Number(overlapInput.value);
     overlapValue.textContent = `${overlapPercent}%`;
-    updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
     if (capturedImage) {
       renderSlices();
     }
   });
-  offsetInput.addEventListener('input', () => {
-    startOffset = Number(offsetInput.value);
-    offsetValue.textContent = `${startOffset}px`;
+  columnOffsetInput.addEventListener('input', () => {
+    columnOffset = Number(columnOffsetInput.value);
+    columnOffsetValue.textContent = `${columnOffset} px`;
+    if (capturedImage) {
+      renderSlices();
+    }
+  });
+  rowOffsetInput.addEventListener('input', () => {
+    rowOffset = Number(rowOffsetInput.value);
+    rowOffsetValue.textContent = `${rowOffset} px`;
     if (capturedImage) {
       renderSlices();
     }
@@ -144,6 +156,7 @@ function resetApp() {
   fileInput.value = '';
   capturedImage = null;
   sliceOutput = null;
+  document.getElementById('download-image').disabled = true;
   renderToken += 1;
   if (video) {
     video.remove();
@@ -167,10 +180,18 @@ function preparePreviewImage(img) {
   sliceOutput = null;
   updatePreviewSize(preview);
 
-  const offsetInput = document.getElementById('start-offset');
-  const offsetValue = document.getElementById('start-offset-value');
-  const offsetMaxLabel = document.getElementById('start-offset-max');
-  updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel);
+  updateOffsetMax(
+    document.getElementById('column-offset'),
+    document.getElementById('column-offset-value'),
+    document.getElementById('column-offset-max'),
+    'width'
+  );
+  updateOffsetMax(
+    document.getElementById('row-offset'),
+    document.getElementById('row-offset-value'),
+    document.getElementById('row-offset-max'),
+    'height'
+  );
 
   renderSlices();
 }
@@ -191,17 +212,17 @@ function renderSlices() {
   const actualBandWidth = min(bandWidth, capturedImage.width);
   const overlapPixels = floor((actualBandWidth * overlapPercent) / 100);
   const step = max(1, actualBandWidth - overlapPixels);
-  const maxOffset = max(0, capturedImage.width - 1);
-  const start = constrain(startOffset, 0, maxOffset);
+  const columnStart = constrain(columnOffset, 0, capturedImage.width - 1);
+  const rowStart = constrain(rowOffset, 0, capturedImage.height - 1);
 
   // compute number of slices required to cover the image once
   const imageWidth = capturedImage.width;
   const imageHeight = capturedImage.height;
   const nSlices = max(1, ceil(imageWidth / step));
   const nRows = max(1, ceil(imageHeight / step));
-  const columnPositions = new Array(nSlices).fill(0).map((_, i) => (start + i * step) % imageWidth);
-  const rowPositions = new Array(nRows).fill(0).map((_, i) => (start + i * step) % imageHeight);
-  console.debug('renderSlices:', { startOffset, actualBandWidth, overlapPixels, step, nSlices, nRows });
+  const columnPositions = new Array(nSlices).fill(0).map((_, i) => (columnStart + i * step) % imageWidth);
+  const rowPositions = new Array(nRows).fill(0).map((_, i) => (rowStart + i * step) % imageHeight);
+  console.debug('renderSlices:', { columnOffset, rowOffset, actualBandWidth, overlapPixels, step, nSlices, nRows });
 
   // Crop the sliced output to the original image width
   const outputWidth = capturedImage.width;
@@ -259,20 +280,56 @@ function renderSlices() {
   });
 
   sliceOutput = combined;
+  document.getElementById('download-image').disabled = false;
   resizeCanvas(outputWidth, outputHeight);
   redraw();
 }
 
-function updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel) {
-  const imageSize = capturedImage ? max(capturedImage.width, capturedImage.height) : 0;
+function downloadImage() {
+  if (!sliceOutput) {
+    return;
+  }
+
+  saveCanvas(sliceOutput.canvas, 'destroyed-rooms-result', 'png');
+}
+
+function updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel, axis) {
+  const imageSize = capturedImage ? capturedImage[axis] : 0;
   const maxOffset = max(0, imageSize - 1);
 
   offsetInput.max = maxOffset;
   offsetMaxLabel.textContent = `${maxOffset}px`;
-  if (startOffset > maxOffset) {
-    startOffset = maxOffset;
-    offsetInput.value = startOffset;
-    offsetValue.textContent = `${startOffset}px`;
+  const offset = axis === 'width' ? columnOffset : rowOffset;
+  if (offset > maxOffset) {
+    if (axis === 'width') {
+      columnOffset = maxOffset;
+    } else {
+      rowOffset = maxOffset;
+    }
+    offsetInput.value = maxOffset;
+    offsetValue.textContent = `${maxOffset} px`;
+  }
+}
+
+function randomizeSettings() {
+  bandWidth = floor(random(20, 401));
+  overlapPercent = floor(random(0, 81));
+  const columnMax = capturedImage ? capturedImage.width - 1 : 0;
+  const rowMax = capturedImage ? capturedImage.height - 1 : 0;
+  columnOffset = floor(random(0, columnMax + 1));
+  rowOffset = floor(random(0, rowMax + 1));
+
+  document.getElementById('band-width').value = bandWidth;
+  document.getElementById('overlap-percent').value = overlapPercent;
+  document.getElementById('column-offset').value = columnOffset;
+  document.getElementById('row-offset').value = rowOffset;
+  document.getElementById('band-width-value').textContent = `${bandWidth} px`;
+  document.getElementById('overlap-value').textContent = `${overlapPercent}%`;
+  document.getElementById('column-offset-value').textContent = `${columnOffset} px`;
+  document.getElementById('row-offset-value').textContent = `${rowOffset} px`;
+
+  if (capturedImage) {
+    renderSlices();
   }
 }
 

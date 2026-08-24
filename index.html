@@ -30,6 +30,8 @@
           </div>
           <div class="col-md-4 text-md-end">
             <button type="button" id="clear-photo" class="btn btn-outline-secondary">Reset</button>
+            <button type="button" id="download-image" class="btn btn-outline-primary" disabled>Download Image</button>
+            <button type="button" id="randomize-settings" class="btn btn-outline-secondary">Randomize</button>
           </div>
         </div>
 
@@ -55,12 +57,21 @@
             </div>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="start-offset">Column and row starting offset (px)</label>
-            <input type="range" class="form-range" min="0" max="0" step="1" id="start-offset" value="0" />
+            <label class="form-label" for="column-offset">Column starting offset (px)</label>
+            <input type="range" class="form-range" min="0" max="0" step="1" id="column-offset" value="0" />
             <div class="d-flex justify-content-between">
               <small>0 px</small>
-              <small id="start-offset-value">0 px</small>
-              <small id="start-offset-max">0 px</small>
+              <small id="column-offset-value">0 px</small>
+              <small id="column-offset-max">0 px</small>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="row-offset">Row starting offset (px)</label>
+            <input type="range" class="form-range" min="0" max="0" step="1" id="row-offset" value="0" />
+            <div class="d-flex justify-content-between">
+              <small>0 px</small>
+              <small id="row-offset-value">0 px</small>
+              <small id="row-offset-max">0 px</small>
             </div>
           </div>
         </div>
@@ -71,6 +82,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
-  <script src="main.js"></script>
+  <script src="main.js?v=3"></script>
 </body>
 </html>

@@ -40,6 +40,7 @@ function setup() {
   const startCameraButton = document.getElementById('start-camera');
   const cameraFacingSelect = document.getElementById('camera-facing');
   const captureButton = document.getElementById('capture-photo');
+  const shareButton = document.getElementById('share-image');
   const clearButton = document.getElementById('clear-photo');
   const downloadButton = document.getElementById('download-image');
   const randomizeButton = document.getElementById('randomize-settings');
@@ -51,6 +52,8 @@ function setup() {
   const overlapValue = document.getElementById('overlap-value');
   const columnOffsetValue = document.getElementById('column-offset-value');
   const rowOffsetValue = document.getElementById('row-offset-value');
+
+  shareButton.hidden = !navigator.share;
 
   widthValue.textContent = `${bandWidth} px`;
   overlapValue.textContent = `${overlapPercent}%`;
@@ -70,6 +73,7 @@ function setup() {
     }
   });
   captureButton.addEventListener('click', capturePhoto);
+  shareButton.addEventListener('click', shareImage);
   clearButton.addEventListener('click', resetApp);
   downloadButton.addEventListener('click', downloadImage);
   randomizeButton.addEventListener('click', randomizeSettings);
@@ -168,14 +172,26 @@ function resetApp() {
   sliceOutput = null;
   document.getElementById('download-image').disabled = true;
   renderToken += 1;
-  if (video) {
-    video.remove();
-    video = null;
-  }
+  stopCamera();
   captureButton.disabled = true;
   resizeCanvas(800, 500);
   drawPlaceholder();
 }
+
+function stopCamera() {
+  if (!video) {
+    return;
+  }
+
+  const stream = video.elt.srcObject;
+  if (stream) {
+    stream.getTracks().forEach((track) => track.stop());
+  }
+  video.remove();
+  video = null;
+}
+
+window.addEventListener('pagehide', stopCamera);
 
 function preparePreviewImage(img) {
   const scale = min(1, maxPreviewWidth / img.width);
@@ -291,6 +307,7 @@ function renderSlices() {
 
   sliceOutput = combined;
   document.getElementById('download-image').disabled = false;
+  document.getElementById('share-image').disabled = false;
   resizeCanvas(outputWidth, outputHeight);
   redraw();
 }
@@ -301,6 +318,30 @@ function downloadImage() {
   }
 
   saveCanvas(sliceOutput.canvas, 'destroyed-rooms-result', 'png');
+}
+
+async function shareImage() {
+  if (!sliceOutput || !navigator.share) {
+    return;
+  }
+
+  sliceOutput.canvas.toBlob(async (blob) => {
+    if (!blob) {
+      return;
+    }
+    const file = new File([blob], 'destroyed-rooms-result.png', { type: 'image/png' });
+    if (!navigator.canShare || !navigator.canShare({ files: [file] })) {
+      return;
+    }
+
+    try {
+      await navigator.share({ files: [file], title: 'Destroyed Rooms result' });
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Could not share the image.', error);
+      }
+    }
+  }, 'image/png');
 }
 
 function updateOffsetMax(offsetInput, offsetValue, offsetMaxLabel, axis) {

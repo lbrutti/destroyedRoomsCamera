@@ -72,7 +72,10 @@
         <div class="preview-card h-100">
           <div class="d-flex justify-content-between align-items-center gap-2">
             <h2 class="h5 mb-0">Recorded preview</h2>
-            <a id="download-video" class="btn btn-sm btn-outline-primary disabled" aria-disabled="true">Download</a>
+            <div class="d-flex gap-2">
+              <button id="share-video" type="button" class="btn btn-sm btn-outline-primary" disabled>Share to</button>
+              <a id="download-video" class="btn btn-sm btn-outline-primary disabled" aria-disabled="true">Download</a>
+            </div>
           </div>
           <video id="recorded-video" class="w-100 mt-3" controls playsinline></video>
         </div>

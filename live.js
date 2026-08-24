@@ -11,6 +11,7 @@ let recordedChunks = [];
 let recordedUrl = null;
 let animationFrame = null;
 let canvasStream = null;
+let recordedBlob = null;
 
 const sourceVideo = document.getElementById('source-video');
 const effectCanvas = document.getElementById('effect-canvas');
@@ -22,6 +23,7 @@ const controls = {
   stopRecording: document.getElementById('stop-recording'),
   randomize: document.getElementById('randomize-settings'),
   downloadVideo: document.getElementById('download-video'),
+  shareVideo: document.getElementById('share-video'),
   recordedVideo: document.getElementById('recorded-video'),
   status: document.getElementById('status'),
   width: document.getElementById('band-width'),
@@ -35,6 +37,8 @@ const controls = {
   rowOffsetValue: document.getElementById('row-offset-value'),
   rowOffsetMax: document.getElementById('row-offset-max')
 };
+
+controls.shareVideo.hidden = !navigator.share;
 
 function setStatus(message) {
   controls.status.textContent = message;
@@ -153,6 +157,26 @@ function renderLoop() {
   animationFrame = requestAnimationFrame(renderLoop);
 }
 
+function stopCamera() {
+  if (animationFrame) {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  }
+  if (recording && recording.state !== 'inactive') {
+    recording.stop();
+  }
+  if (canvasStream) {
+    canvasStream.getTracks().forEach((track) => track.stop());
+    canvasStream = null;
+  }
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+  }
+  sourceVideo.pause();
+  sourceVideo.srcObject = null;
+}
+
 async function startCamera() {
   try {
     if (cameraStream) {
@@ -216,16 +240,37 @@ function stopRecording() {
 
 function finishRecording() {
   const type = recording.mimeType || 'video/webm';
-  const recordedBlob = new Blob(recordedChunks, { type });
+  recordedBlob = new Blob(recordedChunks, { type });
   recordedUrl = URL.createObjectURL(recordedBlob);
   controls.recordedVideo.src = recordedUrl;
   controls.downloadVideo.href = recordedUrl;
   controls.downloadVideo.download = `destroyed-rooms-live.${type.includes('mp4') ? 'mp4' : 'webm'}`;
   controls.downloadVideo.classList.remove('disabled');
   controls.downloadVideo.removeAttribute('aria-disabled');
+  controls.shareVideo.disabled = false;
   recording = null;
   controls.cameraFacing.disabled = false;
   setStatus('Recording ready to preview or download.');
+}
+
+async function shareVideo() {
+  if (!recordedBlob || !navigator.share) {
+    return;
+  }
+
+  const extension = recordedBlob.type.includes('mp4') ? 'mp4' : 'webm';
+  const file = new File([recordedBlob], `destroyed-rooms-live.${extension}`, { type: recordedBlob.type });
+  if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+    return;
+  }
+
+  try {
+    await navigator.share({ files: [file], title: 'Destroyed Rooms live recording' });
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      console.error('Could not share the video.', error);
+    }
+  }
 }
 
 function getSupportedMimeType() {
@@ -270,6 +315,7 @@ controls.cameraFacing.addEventListener('change', () => {
   }
 });
 controls.recordVideo.addEventListener('click', startRecording);
+controls.shareVideo.addEventListener('click', shareVideo);
 controls.stopRecording.addEventListener('click', stopRecording);
 controls.randomize.addEventListener('click', randomizeSettings);
 controls.width.addEventListener('input', () => {
@@ -288,6 +334,8 @@ controls.rowOffset.addEventListener('input', () => {
   settings.rowOffset = Number(controls.rowOffset.value);
   setSettingLabels();
 });
+
+window.addEventListener('pagehide', stopCamera);
 
 setSettingLabels();
 updateOffsetLimits();

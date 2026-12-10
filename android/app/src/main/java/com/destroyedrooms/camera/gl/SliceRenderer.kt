@@ -52,6 +52,8 @@ class SliceRenderer(
     @Volatile private var still: Bitmap? = null
     @Volatile private var stillDirty = false
     @Volatile private var rotationDegrees = 0
+    /** Rotation still to apply after the SurfaceTexture transform matrix. */
+    @Volatile private var textureRotationDegrees = 0
     @Volatile private var bufferSize: Size? = null
     @Volatile private var clearColor = floatArrayOf(0f, 0f, 0f, 1f)
 
@@ -141,6 +143,10 @@ class SliceRenderer(
         val surface = Surface(texture)
         request.setTransformationInfoListener(mainExecutor) { info ->
             rotationDegrees = info.rotationDegrees
+            // When the camera writes its orientation into the Surface, getTransformMatrix()
+            // already rotates the frame upright (the activity is portrait-locked), so applying
+            // rotationDegrees again would rotate twice and swap the axes.
+            textureRotationDegrees = if (info.hasCameraTransform()) 0 else info.rotationDegrees
             view.requestRender()
         }
         request.provideSurface(surface, mainExecutor) { surface.release() }
@@ -204,7 +210,7 @@ class SliceRenderer(
         val content = liveFrameSize()
         if (!hasCameraFrame || content == null) return
 
-        orientationMatrix(rotationDegrees, orientMatrix)
+        orientationMatrix(textureRotationDegrees, orientMatrix)
         Matrix.multiplyMM(texMatrix, 0, stMatrix, 0, orientMatrix, 0)
         val program = oesProgram!!
         drawLetterboxed(program, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexture, texMatrix, content, currentParams)
